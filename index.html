@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Giọng Nói Studio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Giọng Nói">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+  :root{
+    --bg:#fff; --soft:#f7f7f8; --hover:#f1f1f3; --text:#0f0f10; --muted:#71717a; --faint:#a1a1aa; --line:#ececee;
+    --btn:#0f0f10; --btn-text:#fff; --err:#c2261d; --err-bg:#fff4f3; --ok:#16794a; --ok-bg:#f0faf4; --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  button,input,select,textarea{font:inherit;color:inherit}
+  .app{display:flex;min-height:100vh}
+
+  .side{width:232px;flex-shrink:0;border-right:1px solid var(--line);background:var(--soft);display:flex;flex-direction:column;padding:14px 10px;position:sticky;top:0;height:100vh}
+  .brand{font-weight:700;font-size:16px;letter-spacing:-.2px;padding:4px 8px 16px;display:flex;align-items:center;gap:8px}
+  .brand .dot{width:22px;height:22px;border-radius:6px;background:var(--btn);color:#fff;display:grid;place-items:center;font-size:10px}
+  .nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;color:#3f3f46;text-decoration:none;font-size:13.5px}
+  .nav a:hover{background:var(--hover)}
+  .nav a.active{background:#e9e9ec;color:var(--text);font-weight:500}
+  .nav .ico{width:16px;text-align:center;color:var(--muted)}
+  .nav .label{color:var(--faint);font-size:12px;padding:16px 10px 6px}
+  .side .foot{margin-top:auto;border:1px solid var(--line);background:var(--bg);border-radius:var(--radius);padding:12px;font-size:12.5px;color:var(--muted)}
+  .side .foot b{display:block;color:var(--text);font-weight:600;margin-bottom:2px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+  .pill i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+  .pill.saved i{background:#22a06b}
+
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .top{height:52px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:0 20px;position:sticky;top:0;background:var(--bg);z-index:5}
+  .crumb{color:var(--muted);font-size:13.5px}
+  .crumb b{color:var(--text);font-weight:500}
+  .menuBtn{display:none !important}
+  .wrap{display:flex;flex:1;min-height:0}
+  .editor{flex:1;min-width:0;padding:28px 32px 120px;max-width:980px;margin:0 auto;width:100%}
+  h1{font-size:26px;font-weight:600;letter-spacing:-.4px;margin:0 0 18px}
+  .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:18px}
+  .tabs span{padding:8px 10px;font-size:13.5px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs span.on{color:var(--text);font-weight:500;border-color:var(--text)}
+  textarea{width:100%;min-height:340px;border:0;outline:0;resize:vertical;font-size:16px;line-height:1.7;background:transparent;padding:0}
+  textarea::placeholder{color:var(--faint)}
+  .editbar{display:flex;align-items:center;gap:12px;justify-content:space-between;border-top:1px solid var(--line);padding-top:14px;margin-top:8px;flex-wrap:wrap}
+  .counter{color:var(--muted);font-size:12.5px;display:flex;gap:10px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
+  .btn:hover{background:var(--hover)}
+  .btn.dark{background:var(--btn);color:var(--btn-text);border-color:var(--btn);font-weight:500;padding:9px 16px;font-size:14px}
+  .btn.dark:hover{background:#2a2a2e}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .icon{width:32px;height:32px;padding:0;display:inline-grid;place-items:center;border-radius:50%;border:0;background:transparent;cursor:pointer;color:#3f3f46;text-decoration:none;font-size:15px;flex-shrink:0}
+  .icon:hover{background:var(--hover)}
+
+  .status{padding:10px 12px;border-radius:8px;font-size:13.5px;display:none;margin-top:14px;white-space:pre-line}
+  .status.info{display:block;background:var(--soft);border:1px solid var(--line)}
+  .status.error{display:block;background:var(--err-bg);color:var(--err);border:1px solid #f5c9c5}
+  .status.ok{display:block;background:var(--ok-bg);color:var(--ok);border:1px solid #c4ead5}
+  .spinner{display:inline-block;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:8px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .progress{height:3px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:12px;display:none}
+  .progress > div{height:100%;width:0;background:var(--btn);transition:width .3s}
+
+  .section-title{font-size:13px;color:var(--muted);margin:36px 0 8px}
+  .hist{list-style:none;padding:0;margin:0}
+  .hist li{display:flex;align-items:center;gap:12px;padding:10px 8px;border-radius:8px}
+  .hist li:hover{background:var(--soft)}
+  .av{width:32px;height:32px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle at 30% 30%,#7c8b6f,#2e3a2a)}
+  .av.lg{width:40px;height:40px}
+  .hist .txt{flex:1;min-width:0}
+  .hist .txt div:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+  .hist .meta{color:var(--muted);font-size:12px}
+  .empty{color:var(--muted);font-size:13px;padding:8px}
+
+  .panel{width:340px;flex-shrink:0;border-left:1px solid var(--line);padding:20px 18px 120px;overflow-y:auto}
+  .panel h3{font-size:13px;font-weight:600;margin:0 0 10px}
+  .group{padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:0}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+  input[type=text],input[type=password],select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);outline:0}
+  input:focus,select:focus{border-color:#a1a1aa}
+  .row{display:flex;gap:6px;align-items:center}
+  .row > input{flex:1;min-width:0}
+  .hint{color:var(--muted);font-size:12px;margin-top:5px}
+  .voicecard{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:var(--radius);margin-bottom:10px}
+  .voicecard .name{font-weight:500}
+  .voicecard .sub{color:var(--muted);font-size:12px;word-break:break-all}
+  .slider{margin-bottom:14px}
+  .slider .lbl{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:2px}
+  .slider .lbl span{color:var(--muted);font-variant-numeric:tabular-nums}
+  .slider .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:-2px}
+  input[type=range]{width:100%;accent-color:#0f0f10;margin:4px 0}
+  .switch{display:flex;align-items:center;justify-content:space-between;font-size:13px;cursor:pointer;margin:6px 0 12px}
+  .switch input{appearance:none;-webkit-appearance:none;width:34px;height:20px;border-radius:20px;background:#d4d4d8;position:relative;cursor:pointer;transition:.2s;margin:0}
+  .switch input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+  .switch input:checked{background:var(--btn)}
+  .switch input:checked::after{left:16px}
+
+  #result{position:fixed;left:232px;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--line);z-index:10}
+  .player{display:flex;align-items:center;gap:14px;padding:10px 20px}
+  .player .now{min-width:0;width:220px}
+  .player .now div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .player .now div:first-child{font-weight:500}
+  .player audio{flex:1;height:36px;min-width:0}
+
+  .view[hidden]{display:none !important}
+  .page{flex:1;padding:28px 32px 120px;max-width:1120px;margin:0 auto;width:100%}
+  .lead{color:var(--muted);margin:-8px 0 20px;max-width:760px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+  .filters select,.filters input{width:auto;min-width:130px}
+  .filters input{flex:1;min-width:180px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+  .vcard{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+  .vcard:hover{border-color:#d4d4d8}
+  .vcard .head{display:flex;gap:10px;align-items:center}
+  .vcard .nm{font-weight:600;line-height:1.3}
+  .vcard .desc{color:var(--muted);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:3.6em}
+  .vcard .stats{color:var(--faint);font-size:12px}
+  .vcard .acts{display:flex;gap:8px;margin-top:auto}
+  .vcard .acts .btn{flex:1}
+  .tags{display:flex;flex-wrap:wrap;gap:4px}
+  .tags span{background:var(--soft);border:1px solid var(--line);border-radius:20px;padding:1px 8px;font-size:11.5px;color:#3f3f46}
+  .tags span.hot{background:#fff4e5;border-color:#fbd9a8;color:#9a4b00}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{border:1px solid var(--line);border-radius:20px;padding:6px 12px;cursor:pointer;background:var(--bg);font-size:13px}
+  .chip:hover{background:var(--hover)}
+  .chip.on{background:var(--btn);color:#fff;border-color:var(--btn)}
+  .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .dgrid .field > label,.dlabel{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+  .box{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px;line-height:1.55;resize:vertical;outline:0}
+  .box:focus{border-color:#a1a1aa}
+  .pv{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;flex-wrap:wrap}
+  .pv b{width:64px}
+  .pv audio{flex:1;min-width:200px;height:36px}
+  .backdrop{display:none}
+  @media (max-width:1100px){ .panel{width:300px} }
+  @media (max-width:900px){
+    .side{position:fixed;left:0;top:0;z-index:30;transform:translateX(-100%);box-shadow:0 0 30px rgba(0,0,0,.15)}
+    .app.nav-open .side{transform:none;transition:transform .2s}
+    .app.nav-open .backdrop{display:block;position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:20}
+    .menuBtn{display:inline-grid !important}
+    .page{padding:20px 16px 140px}
+    .dgrid{grid-template-columns:1fr}
+    .wrap{flex-direction:column}
+    .editor{padding:20px 16px 0}
+    textarea{min-height:220px}
+    .panel{width:auto;border-left:0;border-top:1px solid var(--line);padding:20px 16px 140px}
+    #result{left:0}
+    .player{padding:8px 12px;gap:6px;flex-wrap:wrap}
+    .player .now{width:100%}
+    .top{padding:0 12px}
+    input[type=text],input[type=password],select,.box{font-size:16px}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="backdrop" id="backdrop"></div>
+  <aside class="side">
+    <div class="brand"><img src="icon-192.png" alt="" width="24" height="24" style="border-radius:6px"> Giọng Nói Studio</div>
+    <nav class="nav">
+      <a href="#" class="active" data-view="tts"><span class="ico">≋</span> Chuyển văn bản thành giọng nói</a>
+      <a href="#" data-view="library"><span class="ico">🔥</span> Thư viện giọng hot</a>
+      <a href="#" data-view="design"><span class="ico">✦</span> Tạo giọng theo miền</a>
+      <a href="#historySec" data-view="tts" data-sub="1"><span class="ico">↺</span> Lịch sử</a>
+      <a href="#keySec" data-view="tts" data-sub="1"><span class="ico">⚿</span> API key</a>
+      <div class="label">Liên kết</div>
+      <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener"><span class="ico">↗</span> Lấy API key</a>
+      <a href="https://elevenlabs.io/voices/eGSd0uV8dNQnZuEEX9lu" target="_blank" rel="noopener"><span class="ico">↗</span> Trang giọng Adam</a>
+    </nav>
+    <div class="foot">
+      <b>Dùng API ElevenLabs của bạn</b>
+      Mỗi lần tạo trừ credit trong tài khoản ElevenLabs của bạn.
+      <div style="margin-top:8px"><span id="keyPill" class="pill"><i></i><span>Chưa có key</span></span></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <button class="icon menuBtn" id="menuBtn" aria-label="Mở menu">☰</button>
+      <div class="crumb">Giọng nói &nbsp;›&nbsp; <b id="crumbTitle">Chuyển văn bản thành giọng nói</b></div>
+    </header>
+
+    <div class="wrap view" id="view-tts">
+      <section class="editor">
+        <h1>Chuyển văn bản thành giọng nói</h1>
+        <div class="tabs"><span class="on">Tạo mới</span></div>
+        <textarea id="text" placeholder="Bắt đầu nhập văn bản ở đây hoặc dán bất kỳ đoạn nào bạn muốn chuyển thành giọng nói…"></textarea>
+        <div class="editbar">
+          <div id="counter" class="counter"><span id="countText">0 ký tự</span><span id="chunkInfo"></span></div>
+          <div class="row">
+            <button id="cancel" class="btn" type="button" style="display:none">Hủy</button>
+            <button id="generate" class="btn dark" type="button">Tạo giọng nói</button>
+          </div>
+        </div>
+        <div class="progress" id="progress"><div></div></div>
+        <div id="status" class="status"></div>
+
+        <div class="section-title" id="historySec">Lịch sử trong phiên này</div>
+        <ul id="history" class="hist"></ul>
+        <div id="histEmpty" class="empty">Chưa có bản nào. Lịch sử sẽ mất khi tải lại trang.</div>
+      </section>
+
+      <aside class="panel">
+        <div class="group" id="keySec">
+          <h3>API key ElevenLabs</h3>
+          <div class="row">
+            <input type="password" id="apiKey" placeholder="Dán API key (sk_...)" autocomplete="off" spellcheck="false">
+            <button id="toggleKey" class="icon" type="button" title="Hiện/ẩn key">👁</button>
+          </div>
+          <div class="row" style="justify-content:space-between;margin-top:6px">
+            <span id="keyState" class="hint" style="margin:0"></span>
+            <button id="clearKey" class="btn" type="button">Xóa key</button>
+          </div>
+          <div class="hint">Key chỉ lưu trong trình duyệt này và chỉ gửi tới api.elevenlabs.io.</div>
+        </div>
+
+        <div class="group">
+          <h3>Giọng nói</h3>
+          <div class="voicecard">
+            <div class="av lg"></div>
+            <div style="min-width:0">
+              <div class="name" id="voiceName">Adam - Mạnh mẽ, Quyết đoán</div>
+              <div class="sub" id="voiceSub">🇺🇸 Tiếng Anh · Người Mỹ</div>
+            </div>
+          </div>
+          <div class="field">
+            <select id="voice" aria-label="Giọng"></select>
+            <input type="text" id="customVoice" placeholder="Nhập voice_id" style="margin-top:8px;display:none" spellcheck="false">
+            <div class="row" style="margin-top:8px;gap:8px">
+              <button class="btn" type="button" data-go="library">🔥 Tìm giọng hot</button>
+              <button class="btn" type="button" data-go="design">✦ Tạo giọng mới</button>
+              <button class="btn" type="button" id="removeVoice" style="display:none" title="Chỉ bỏ khỏi danh sách trong app, không xóa trên ElevenLabs">Bỏ khỏi danh sách</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="model">Model</label>
+            <select id="model">
+              <option value="eleven_multilingual_v2">Eleven Multilingual v2 – tiếng Việt tốt</option>
+              <option value="eleven_v4">Eleven v4 – mới nhất</option>
+              <option value="eleven_v3">Eleven v3 – biểu cảm</option>
+              <option value="eleven_flash_v2_5">Eleven Flash v2.5 – nhanh, rẻ</option>
+              <option value="eleven_turbo_v2_5">Eleven Turbo v2.5 – cân bằng</option>
+            </select>
+            <div id="modelHint" class="hint"></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3>Cài đặt giọng</h3>
+          <div class="slider"><div class="lbl"><label for="speed">Tốc độ</label><span id="speedV"></span></div>
+            <input type="range" id="speed" min="0.7" max="1.2" step="0.01" value="1"><div class="ends"><span>Chậm hơn</span><span>Nhanh hơn</span></div></div>
+          <div class="slider"><div class="lbl"><label for="stability">Độ ổn định</label><span id="stabilityV"></span></div>
+            <input type="range" id="stability" min="0" max="1" step="0.01" value="0.5"><div class="ends"><span>Biến đổi hơn</span><span>Ổn định hơn</span></div></div>
+          <div class="slider"><div class="lbl"><label for="similarity">Độ tương đồng</label><span id="similarityV"></span></div>
+            <input type="range" id="similarity" min="0" max="1" step="0.01" value="0.75"><div class="ends"><span>Thấp</span><span>Cao</span></div></div>
+          <div class="slider"><div class="lbl"><label for="style">Phóng đại phong cách</label><span id="styleV"></span></div>
+            <input type="range" id="style" min="0" max="1" step="0.01" value="0"><div class="ends"><span>Không</span><span>Phóng đại</span></div></div>
+          <label class="switch">Speaker boost <input type="checkbox" id="boost" checked></label>
+          <button id="resetSettings" class="btn" type="button">↺ Đặt lại giá trị</button>
+        </div>
+      </aside>
+    </div>
+
+    <section class="view page" id="view-library" hidden>
+      <h1>Thư viện giọng hot</h1>
+      <p class="lead">Giọng tiếng Việt đang được dùng nhiều trên ElevenLabs, lấy trực tiếp từ thư viện giọng cộng đồng. Bấm ▶ để nghe thử (miễn phí). Bấm “Dùng giọng này” để thêm giọng vào tài khoản ElevenLabs của bạn và chọn làm giọng đọc.</p>
+      <div class="filters">
+        <select id="libAccent" aria-label="Miền">
+          <option value="">Tất cả miền</option>
+          <option value="southern">Miền Nam</option>
+          <option value="northern">Miền Bắc</option>
+          <option value="central">Miền Trung</option>
+        </select>
+        <select id="libGender" aria-label="Giới tính">
+          <option value="">Nam & nữ</option>
+          <option value="male">Nam</option>
+          <option value="female">Nữ</option>
+        </select>
+        <select id="libAge" aria-label="Độ tuổi">
+          <option value="">Mọi độ tuổi</option>
+          <option value="young">Trẻ</option>
+          <option value="middle_aged">Trung niên</option>
+          <option value="old">Lớn tuổi</option>
+        </select>
+        <select id="libUse" aria-label="Mục đích">
+          <option value="">Mọi mục đích</option>
+          <option value="social_media">Mạng xã hội / TikTok</option>
+          <option value="characters_animation">Nhân vật, hoạt hình</option>
+          <option value="conversational">Trò chuyện</option>
+          <option value="narrative_story">Kể chuyện</option>
+          <option value="advertisement">Quảng cáo</option>
+          <option value="informative_educational">Giáo dục, tin tức</option>
+        </select>
+        <select id="libSort" aria-label="Sắp xếp">
+          <option value="trending">Đang hot</option>
+          <option value="cloned_by_count">Nhiều người thêm nhất</option>
+          <option value="created_date">Mới nhất</option>
+        </select>
+        <input type="text" id="libSearch" placeholder="Tìm theo tên, mô tả… (vd: hài, review, mèo)">
+        <button class="btn dark" id="libGo" type="button">Tìm</button>
+      </div>
+      <div id="libStatus" class="status"></div>
+      <div id="libGrid" class="cards" style="margin-top:14px"></div>
+      <div style="text-align:center;margin-top:16px"><button class="btn" id="libMore" type="button" style="display:none">Xem thêm</button></div>
+    </section>
+
+    <section class="view page" id="view-design" hidden>
+      <h1>Tạo giọng theo miền</h1>
+      <p class="lead">Chọn miền và mô tả giọng bạn muốn. ElevenLabs (Voice Design) sẽ tạo 3 bản nghe thử, bạn chọn bản ưng ý để lưu vào tài khoản rồi dùng như giọng Adam. Mỗi lần tạo thử sẽ trừ credit.</p>
+      <div class="dgrid">
+        <div>
+          <div class="field"><span class="dlabel">Miền / giọng địa phương</span>
+            <div class="chips" id="dRegion">
+              <button type="button" class="chip on" data-v="nam">Miền Nam (Sài Gòn)</button>
+              <button type="button" class="chip" data-v="tay">Miền Tây</button>
+              <button type="button" class="chip" data-v="hue">Miền Trung (Huế)</button>
+              <button type="button" class="chip" data-v="quang">Miền Trung (Quảng – Đà Nẵng)</button>
+              <button type="button" class="chip" data-v="nghe">Nghệ Tĩnh</button>
+              <button type="button" class="chip" data-v="bac">Miền Bắc (Hà Nội)</button>
+            </div></div>
+          <div class="field"><span class="dlabel">Giới tính</span>
+            <div class="chips" id="dGender">
+              <button type="button" class="chip on" data-v="male">Nam</button>
+              <button type="button" class="chip" data-v="female">Nữ</button>
+            </div></div>
+          <div class="field"><span class="dlabel">Độ tuổi</span>
+            <div class="chips" id="dAge">
+              <button type="button" class="chip" data-v="child">Trẻ em</button>
+              <button type="button" class="chip on" data-v="young">Thanh niên</button>
+              <button type="button" class="chip" data-v="middle">Trung niên</button>
+              <button type="button" class="chip" data-v="old">Lớn tuổi</button>
+            </div></div>
+          <div class="field"><span class="dlabel">Phong cách (chọn nhiều)</span>
+            <div class="chips" id="dStyle" data-multi="1">
+              <button type="button" class="chip on" data-v="funny">Hài hước, lầy lội</button>
+              <button type="button" class="chip" data-v="cute">Nhí nhảnh, đáng yêu</button>
+              <button type="button" class="chip" data-v="sassy">Chảnh chọe, cà khịa</button>
+              <button type="button" class="chip" data-v="pet">Lồng tiếng thú cưng</button>
+              <button type="button" class="chip" data-v="review">Review, nói nhanh</button>
+              <button type="button" class="chip" data-v="sales">Bán hàng livestream</button>
+              <button type="button" class="chip" data-v="story">Trầm ấm, kể chuyện</button>
+              <button type="button" class="chip" data-v="news">Tin tức, nghiêm túc</button>
+              <button type="button" class="chip" data-v="whisper">Thì thầm, ASMR</button>
+              <button type="button" class="chip" data-v="raspy">Hơi khàn</button>
+            </div></div>
+          <div class="field"><label for="dExtra">Mô tả thêm (tùy chọn)</label>
+            <textarea id="dExtra" class="box" style="min-height:70px" placeholder="VD: giọng như anh hàng xóm hay chọc ghẹo, nói hơi chậm, hay cười khúc khích…"></textarea></div>
+        </div>
+        <div>
+          <div class="field"><label for="dPrompt">Mô tả gửi cho ElevenLabs (tự tạo, sửa được)</label>
+            <textarea id="dPrompt" class="box" style="min-height:120px"></textarea>
+            <div class="hint">Viết bằng tiếng Anh vì Voice Design hiểu tiếng Anh chính xác nhất. <a href="#" id="dRebuild">Tạo lại từ lựa chọn</a></div></div>
+          <div class="field"><label for="dText">Câu đọc thử (100–1000 ký tự, nên viết đúng kiểu nói của miền)</label>
+            <textarea id="dText" class="box" style="min-height:120px"></textarea>
+            <div class="hint" id="dTextCount"></div></div>
+          <div class="field"><label for="dModel">Model tạo giọng</label>
+            <select id="dModel">
+              <option value="eleven_ttv_v3">Voice Design v3 – bắt chất giọng tốt hơn</option>
+              <option value="eleven_multilingual_ttv_v2">Voice Design v2 (multilingual)</option>
+            </select></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <input type="text" id="dName" placeholder="Tên giọng, vd: Bé Mèo Sài Gòn" style="flex:1;min-width:160px">
+            <button class="btn dark" id="dGo" type="button">Tạo 3 bản nghe thử</button>
+          </div>
+          <div id="dStatus" class="status"></div>
+          <div id="dPreviews" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="result" style="display:none">
+  <div class="player">
+    <div class="now"><div id="nowTitle">Adam</div><div class="hint" id="nowSub" style="margin:0"></div></div>
+    <audio id="player" controls></audio>
+    <a id="download" class="icon" href="#" download title="Tải file MP3">⬇</a>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ADAM = 'eGSd0uV8dNQnZuEEX9lu';
+  const ADAM_PREMADE = 'pNInz6obpgDQGcFmaJgB';
+  const VOICE_NAMES = { [ADAM]: 'Adam - Mạnh mẽ, Quyết đoán', [ADAM_PREMADE]: 'Adam (premade)' };
+  const VOICE_SUBS = { [ADAM]: '🇺🇸 Tiếng Anh · Người Mỹ', [ADAM_PREMADE]: '🇺🇸 Tiếng Anh · Người Mỹ' };
+  const MYV_STORE = 'my_voices';
+  let myVoices = [];
+  try { myVoices = JSON.parse(localStorage.getItem(MYV_STORE)) || []; } catch {}
+  function saveMyVoices(){ localStorage.setItem(MYV_STORE, JSON.stringify(myVoices)); }
+  function buildVoiceOptions(){
+    const cur = el.voice.value;
+    el.voice.innerHTML = '';
+    const g1 = document.createElement('optgroup'); g1.label = 'Adam';
+    g1.append(new Option('Adam - Mạnh mẽ, Quyết đoán (mặc định)', ADAM), new Option('Adam – giọng có sẵn (premade)', ADAM_PREMADE));
+    el.voice.append(g1);
+    if (myVoices.length) {
+      const g2 = document.createElement('optgroup'); g2.label = 'Giọng của tôi';
+      for (const v of myVoices) { g2.append(new Option(v.name, v.id)); VOICE_NAMES[v.id] = v.name; VOICE_SUBS[v.id] = v.sub || ''; }
+      el.voice.append(g2);
+    }
+    el.voice.append(new Option('Khác – nhập voice_id…', 'custom'));
+    if (cur) el.voice.value = cur;
+    if (!el.voice.value) el.voice.value = ADAM;
+  }
+  function addMyVoice(v){
+    myVoices = myVoices.filter(x => x.id !== v.id); myVoices.unshift(v); saveMyVoices();
+    buildVoiceOptions(); el.voice.value = v.id; refreshUI(); saveSettings();
+  }
+  const KEY_STORE = 'elevenlabs_api_key';
+  const SET_STORE = 'tts_adam_settings';
+  const HISTORY_MAX = 10;
+  // Giới hạn ký tự mỗi lần gọi (lấy thấp hơn giới hạn chính thức một chút cho an toàn)
+  const LIMITS = {
+    eleven_multilingual_v2: { max: 10000, chunk: 4500, note: 'Tối đa 10.000 ký tự/lần. Văn bản dài hơn sẽ tự chia nhỏ.' },
+    eleven_v4:              { max: 5000,  chunk: 2800, note: 'Model mới nhất. Tối đa ~5.000 ký tự/lần, văn bản dài sẽ tự chia nhỏ. Nếu tài khoản chưa dùng được v4, hãy chọn Multilingual v2.' },
+    eleven_v3:              { max: 5000,  chunk: 2800, note: 'Tối đa ~5.000 ký tự/lần. Stability của v3 chỉ nhận 0 / 0.5 / 1 (sẽ tự làm tròn).' },
+    eleven_flash_v2_5:      { max: 40000, chunk: 4500, note: 'Tối đa 40.000 ký tự/lần. Chất lượng tiếng Việt kém hơn multilingual_v2.' },
+    eleven_turbo_v2_5:      { max: 40000, chunk: 4500, note: 'Tối đa 40.000 ký tự/lần. Chất lượng tiếng Việt kém hơn multilingual_v2.' },
+  };
+
+  const $ = id => document.getElementById(id);
+  const el = {
+    key: $('apiKey'), keyState: $('keyState'), text: $('text'), counter: $('counter'), countText: $('countText'), chunkInfo: $('chunkInfo'),
+    voice: $('voice'), customVoice: $('customVoice'), model: $('model'), modelHint: $('modelHint'),
+    stability: $('stability'), similarity: $('similarity'), style: $('style'), speed: $('speed'), boost: $('boost'),
+    gen: $('generate'), cancel: $('cancel'), status: $('status'), progress: $('progress'), result: $('result'),
+    player: $('player'), download: $('download'), history: $('history'), histEmpty: $('histEmpty'),
+  };
+  let controller = null;
+  const history = [];
+
+  /* ---------- API key ---------- */
+  function showKeyState(){
+    const saved = localStorage.getItem(KEY_STORE);
+    el.keyState.textContent = saved ? '✓ Đã lưu key trong trình duyệt này' : 'Chưa có key';
+    el.keyState.className = 'hint';
+    const pill = $('keyPill'); pill.className = 'pill' + (saved ? ' saved' : '');
+    pill.lastElementChild.textContent = saved ? 'Đã lưu API key' : 'Chưa có key';
+  }
+  el.key.value = localStorage.getItem(KEY_STORE) || '';
+  showKeyState();
+  el.key.addEventListener('input', () => {
+    const v = el.key.value.trim();
+    if (v) localStorage.setItem(KEY_STORE, v); else localStorage.removeItem(KEY_STORE);
+    showKeyState();
+  });
+  $('toggleKey').onclick = () => { el.key.type = el.key.type === 'password' ? 'text' : 'password'; };
+  $('clearKey').onclick = () => { localStorage.removeItem(KEY_STORE); el.key.value = ''; showKeyState(); setStatus('info', 'Đã xóa API key khỏi trình duyệt.'); };
+
+  /* ---------- Settings ---------- */
+  const DEFAULTS = { stability: 0.5, similarity: 0.75, style: 0, speed: 1, boost: true, model: 'eleven_multilingual_v2', voice: ADAM, customVoice: '' };
+  function loadSettings(){
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(SET_STORE)) || {}; } catch {}
+    s = { ...DEFAULTS, ...s };
+    el.stability.value = s.stability; el.similarity.value = s.similarity; el.style.value = s.style; el.speed.value = s.speed;
+    el.boost.checked = s.boost; el.model.value = s.model; el.customVoice.value = s.customVoice;
+    buildVoiceOptions(); el.voice.value = s.voice; if (!el.voice.value) el.voice.value = ADAM;
+  }
+  function saveSettings(){
+    localStorage.setItem(SET_STORE, JSON.stringify({
+      stability: +el.stability.value, similarity: +el.similarity.value, style: +el.style.value, speed: +el.speed.value,
+      boost: el.boost.checked, model: el.model.value, voice: el.voice.value, customVoice: el.customVoice.value.trim(),
+    }));
+  }
+  function refreshUI(){
+    $('stabilityV').textContent = (+el.stability.value).toFixed(2);
+    $('similarityV').textContent = (+el.similarity.value).toFixed(2);
+    $('styleV').textContent = (+el.style.value).toFixed(2);
+    $('speedV').textContent = (+el.speed.value).toFixed(2) + '×';
+    el.customVoice.style.display = el.voice.value === 'custom' ? 'block' : 'none';
+    const vid = el.voice.value === 'custom' ? el.customVoice.value.trim() : el.voice.value;
+    $('voiceName').textContent = VOICE_NAMES[vid] || (vid ? 'Giọng tùy chọn' : 'Chưa nhập voice_id');
+    $('voiceSub').textContent = VOICE_NAMES[vid] ? (VOICE_SUBS[vid] || vid) : (vid || '—');
+    $('removeVoice').style.display = myVoices.some(v => v.id === el.voice.value) ? '' : 'none';
+    el.modelHint.textContent = LIMITS[el.model.value].note;
+    updateCounter();
+  }
+  ['stability','similarity','style','speed','boost','model','voice','customVoice'].forEach(k => {
+    el[k].addEventListener('input', () => { refreshUI(); saveSettings(); });
+    el[k].addEventListener('change', () => { refreshUI(); saveSettings(); });
+  });
+  $('resetSettings').onclick = () => {
+    const keep = { model: el.model.value, voice: el.voice.value, customVoice: el.customVoice.value };
+    localStorage.setItem(SET_STORE, JSON.stringify({ ...DEFAULTS, ...keep }));
+    loadSettings(); refreshUI();
+  };
+
+  /* ---------- Text & chunking ---------- */
+  function splitText(text, size){
+    text = text.replace(/\r\n/g, '\n').trim();
+    if (text.length <= size) return text ? [text] : [];
+    // Tách theo đoạn, rồi theo câu, rồi theo khoảng trắng nếu câu quá dài
+    const pieces = [];
+    for (const para of text.split(/\n\s*\n/)) {
+      const p = para.trim(); if (!p) continue;
+      if (p.length <= size) { pieces.push(p); continue; }
+      const sentences = p.match(/[^.!?…。\n]+[.!?…。]+["”’)\]]*\s*|[^.!?…。\n]+\s*|\n/g) || [p];
+      for (let s of sentences) {
+        s = s.trim(); if (!s) continue;
+        while (s.length > size) {
+          let cut = s.lastIndexOf(' ', size); if (cut < size * 0.5) cut = size;
+          pieces.push(s.slice(0, cut).trim()); s = s.slice(cut).trim();
+        }
+        if (s) pieces.push(s);
+      }
+    }
+    // Gộp các mảnh nhỏ lại cho tới gần giới hạn
+    const chunks = []; let cur = '';
+    for (const p of pieces) {
+      const sep = cur ? (cur.length + 2 + p.length <= size ? '\n\n' : null) : '';
+      if (sep === null) { chunks.push(cur); cur = p; } else cur += sep + p;
+    }
+    if (cur) chunks.push(cur);
+    return chunks;
+  }
+  function updateCounter(){
+    const n = el.text.value.length;
+    const lim = LIMITS[el.model.value];
+    el.countText.textContent = n.toLocaleString('vi-VN') + ' ký tự';
+    if (n > lim.chunk) {
+      const c = splitText(el.text.value, lim.chunk).length;
+      el.chunkInfo.textContent = `Sẽ chia thành ${c} phần rồi ghép lại`;
+    } else el.chunkInfo.textContent = '';
+  }
+  el.text.addEventListener('input', updateCounter);
+
+  /* ---------- Status ---------- */
+  function setStatus(kind, msg, spin){
+    el.status.className = 'status ' + kind;
+    el.status.innerHTML = '';
+    if (spin) { const s = document.createElement('span'); s.className = 'spinner'; el.status.appendChild(s); }
+    el.status.appendChild(document.createTextNode(msg));
+  }
+  function setProgress(frac){
+    el.progress.style.display = frac == null ? 'none' : 'block';
+    el.progress.firstElementChild.style.width = ((frac || 0) * 100) + '%';
+  }
+
+  /* ---------- Errors ---------- */
+  async function explainError(res){
+    let detail = {}, raw = '';
+    try { raw = await res.text(); const j = JSON.parse(raw); detail = j.detail || j; } catch {}
+    const status = typeof detail === 'object' ? (detail.status || detail.code || '') : '';
+    const message = Array.isArray(detail) ? detail.map(d => d.msg).join('; ') : typeof detail === 'object' ? (detail.message || '') : String(detail || raw || '');
+    const s = (status + ' ' + message).toLowerCase();
+    if (res.status === 401 || s.includes('invalid_api_key') || s.includes('invalid api key'))
+      return 'Sai API key (401). Hãy kiểm tra lại key trong tài khoản ElevenLabs và dán lại.';
+    if (s.includes('quota') || s.includes('credit') || s.includes('insufficient') || res.status === 402)
+      return 'Tài khoản ElevenLabs đã hết credit / vượt quota. Hãy nạp thêm hoặc chờ chu kỳ mới.' + (message ? '\nChi tiết: ' + message : '');
+    if (s.includes('missing_permissions') || s.includes('permission'))
+      return 'API key không có quyền Text to Speech. Vào ElevenLabs tạo key mới có bật quyền Text to Speech.' + (message ? '\nChi tiết: ' + message : '');
+    if (res.status === 404 || s.includes('voice_not_found'))
+      return 'Không tìm thấy giọng (voice_id sai hoặc giọng chưa có trong thư viện của bạn).' + (message ? '\nChi tiết: ' + message : '');
+    if (res.status === 429)
+      return 'Gửi quá nhiều yêu cầu cùng lúc hoặc hệ thống đang bận (429). Hãy thử lại sau ít phút.' + (message ? '\nChi tiết: ' + message : '');
+    if (res.status === 422 || res.status === 400)
+      return `Yêu cầu không hợp lệ (${res.status}).` + (message ? '\nChi tiết: ' + message : '');
+    if (res.status >= 500)
+      return `Máy chủ ElevenLabs đang lỗi (${res.status}). Hãy thử lại sau.`;
+    return `Lỗi ${res.status}.` + (message ? '\nChi tiết: ' + message : '');
+  }
+
+  /* ---------- Generate ---------- */
+  async function ttsOnce(text, opts, signal){
+    const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(opts.voiceId)}?output_format=mp3_44100_128`;
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST', signal,
+        headers: { 'xi-api-key': opts.key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+        body: JSON.stringify({ text, model_id: opts.model, voice_settings: opts.settings }),
+      });
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      const err = new Error(navigator.onLine === false
+        ? 'Mất kết nối mạng. Hãy kiểm tra Internet rồi thử lại.'
+        : 'Không gọi được API (lỗi mạng hoặc bị chặn CORS). Kiểm tra Internet, tắt tiện ích chặn quảng cáo/VPN/tường lửa đang chặn api.elevenlabs.io, hoặc mở trang qua http(s) thay vì file://.');
+      throw err;
+    }
+    if (!res.ok) throw new Error(await explainError(res));
+    return await res.blob();
+  }
+
+  el.gen.onclick = async () => {
+    const key = el.key.value.trim();
+    const text = el.text.value.trim();
+    if (!key) { setStatus('error', 'Chưa có API key. Hãy dán API key ElevenLabs của bạn vào ô API key ở khung bên phải (trên điện thoại: phía dưới).'); el.key.focus(); return; }
+    if (!text) { setStatus('error', 'Chưa có văn bản. Hãy nhập nội dung cần đọc.'); el.text.focus(); return; }
+    let voiceId = el.voice.value;
+    if (el.voice.value === 'custom') {
+      voiceId = el.customVoice.value.trim();
+      if (!/^[A-Za-z0-9]{10,40}$/.test(voiceId)) { setStatus('error', 'voice_id không hợp lệ. Hãy nhập đúng voice_id (chỉ gồm chữ và số).'); el.customVoice.focus(); return; }
+    }
+    const model = el.model.value;
+    let stability = +el.stability.value;
+    if (model === 'eleven_v3' || model === 'eleven_v4') stability = stability < 0.25 ? 0 : stability < 0.75 ? 0.5 : 1;
+    const settings = { stability, similarity_boost: +el.similarity.value, style: +el.style.value, speed: +el.speed.value, use_speaker_boost: el.boost.checked };
+    const chunks = splitText(text, LIMITS[model].chunk);
+
+    controller = new AbortController();
+    el.gen.disabled = true; el.cancel.style.display = '';
+    setProgress(0);
+    const blobs = [];
+    try {
+      for (let i = 0; i < chunks.length; i++) {
+        setStatus('info', chunks.length > 1 ? `Đang tạo phần ${i + 1}/${chunks.length}…` : 'Đang tạo giọng nói…', true);
+        blobs.push(await ttsOnce(chunks[i], { key, voiceId, model, settings }, controller.signal));
+        setProgress((i + 1) / chunks.length);
+      }
+      const blob = new Blob(blobs, { type: 'audio/mpeg' });
+      const url = URL.createObjectURL(blob);
+      const name = 'giong-noi-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.mp3';
+      showInPlayer({ url, name, text, voiceId, model });
+      el.player.play().catch(() => {});
+      setStatus('ok', `Xong! ${text.length.toLocaleString('vi-VN')} ký tự` + (chunks.length > 1 ? `, ghép từ ${chunks.length} phần` : '') + `, ${(blob.size / 1024).toFixed(0)} KB.`);
+      addHistory({ url, name, text, model, voiceId, size: blob.size, time: new Date() });
+    } catch (e) {
+      if (e.name === 'AbortError') setStatus('info', 'Đã hủy.' + (blobs.length ? ` (${blobs.length} phần đã tạo vẫn bị tính credit)` : ''));
+      else setStatus('error', e.message + (blobs.length ? `\n(Đã tạo được ${blobs.length}/${chunks.length} phần trước khi lỗi.)` : ''));
+    } finally {
+      el.gen.disabled = false; el.cancel.style.display = 'none'; setProgress(null); controller = null;
+    }
+  };
+  el.cancel.onclick = () => controller && controller.abort();
+
+  function showInPlayer(h){
+    el.player.src = h.url; el.download.href = h.url; el.download.download = h.name;
+    $('nowTitle').textContent = VOICE_NAMES[h.voiceId] || h.voiceId;
+    $('nowSub').textContent = h.text.length > 60 ? h.text.slice(0, 60) + '…' : h.text;
+    el.result.style.display = 'block';
+  }
+  /* ---------- Menu (mobile) ---------- */
+  const app = $('app');
+  $('menuBtn').onclick = () => app.classList.add('nav-open');
+  $('backdrop').onclick = () => app.classList.remove('nav-open');
+  document.querySelectorAll('.nav a').forEach(a => a.addEventListener('click', () => app.classList.remove('nav-open')));
+
+
+  /* ---------- Views ---------- */
+  const TITLES = { tts: 'Chuyển văn bản thành giọng nói', library: 'Thư viện giọng hot', design: 'Tạo giọng theo miền' };
+  let libLoaded = false;
+  function showView(v){
+    document.querySelectorAll('.view').forEach(x => { x.hidden = x.id !== 'view-' + v; });
+    document.querySelectorAll('.nav a[data-view]').forEach(a => a.classList.toggle('active', a.dataset.view === v && !a.dataset.sub));
+    $('crumbTitle').textContent = TITLES[v];
+    el.result.style.visibility = v === 'tts' ? 'visible' : 'hidden';
+    if (v === 'library' && !libLoaded) loadLibrary(true);
+    if (v === 'design' && !$('dPrompt').value) rebuildDesign(true);
+  }
+  document.querySelectorAll('.nav a[data-view]').forEach(a => a.addEventListener('click', e => {
+    if (a.getAttribute('href') === '#') { e.preventDefault(); scrollTo(0, 0); }
+    showView(a.dataset.view);
+  }));
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { showView(b.dataset.go); scrollTo(0, 0); });
+  $('removeVoice').onclick = () => {
+    myVoices = myVoices.filter(v => v.id !== el.voice.value); saveMyVoices();
+    el.voice.value = ADAM; buildVoiceOptions(); refreshUI(); saveSettings();
+  };
+
+  /* ---------- API helper ---------- */
+  async function api(path, opts = {}){
+    const key = el.key.value.trim();
+    const headers = { ...(opts.headers || {}) };
+    if (key) headers['xi-api-key'] = key;
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    let res;
+    try { res = await fetch('https://api.elevenlabs.io' + path, { ...opts, headers }); }
+    catch (e) { throw new Error('Không gọi được API (lỗi mạng hoặc bị chặn). Kiểm tra Internet rồi thử lại.'); }
+    if (!res.ok) throw new Error(await explainError(res));
+    return res.json();
+  }
+  function setBox(id, kind, msg, spin){
+    const b = $(id); b.className = 'status ' + kind; b.innerHTML = '';
+    if (spin) { const s = document.createElement('span'); s.className = 'spinner'; b.appendChild(s); }
+    b.appendChild(document.createTextNode(msg));
+  }
+  const ACCENT_VI = { southern: 'Miền Nam', northern: 'Miền Bắc', central: 'Miền Trung', standard: 'Chuẩn' };
+  const GENDER_VI = { male: 'Nam', female: 'Nữ', neutral: 'Trung tính' };
+  const AGE_VI = { young: 'Trẻ', middle_aged: 'Trung niên', old: 'Lớn tuổi' };
+  const USE_VI = { social_media: 'Mạng xã hội', characters_animation: 'Nhân vật', conversational: 'Trò chuyện', narrative_story: 'Kể chuyện',
+    advertisement: 'Quảng cáo', informative_educational: 'Giáo dục', entertainment_tv: 'Giải trí' };
+  const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n || 0);
+
+  /* ---------- Library ---------- */
+  const libAudio = new Audio();
+  let libPage = 0, libPlayingBtn = null;
+  libAudio.onended = libAudio.onpause = () => { if (libPlayingBtn) libPlayingBtn.textContent = '▶ Nghe thử'; libPlayingBtn = null; };
+  async function loadLibrary(reset){
+    const hasKey = !!el.key.value.trim();
+    if (reset) { libPage = 0; $('libGrid').innerHTML = ''; }
+    const q = new URLSearchParams({ language: 'vi', sort: $('libSort').value });
+    if (hasKey) {
+      q.set('page_size', '30'); q.set('page', String(libPage));
+      for (const [id, k] of [['libAccent', 'accent'], ['libGender', 'gender'], ['libAge', 'age'], ['libUse', 'use_cases']]) if ($(id).value) q.set(k, $(id).value);
+      if ($('libSearch').value.trim()) q.set('search', $('libSearch').value.trim());
+    } else { q.set('page_size', '3'); q.set('sort', 'trending'); }
+    setBox('libStatus', 'info', 'Đang tải danh sách giọng…', true);
+    $('libMore').style.display = 'none';
+    try {
+      const d = await api('/v1/shared-voices?' + q);
+      libLoaded = true;
+      for (const v of d.voices || []) $('libGrid').appendChild(voiceCard(v));
+      const n = $('libGrid').children.length;
+      if (!hasKey) setBox('libStatus', 'info', 'Chưa có API key nên ElevenLabs chỉ cho xem 3 giọng hot nhất, không lọc được. Dán API key ở mục “API key” để xem đầy đủ và lọc theo miền.');
+      else setBox('libStatus', n ? 'info' : 'error', n ? `Đang hiện ${n} giọng.` : 'Không có giọng nào khớp bộ lọc. Thử bỏ bớt bộ lọc.');
+      $('libMore').style.display = hasKey && d.has_more ? '' : 'none';
+      libPage++;
+    } catch (e) { setBox('libStatus', 'error', e.message); }
+  }
+  function voiceCard(v){
+    const c = document.createElement('div'); c.className = 'vcard';
+    const head = document.createElement('div'); head.className = 'head';
+    const av = document.createElement('div'); av.className = 'av';
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = v.name;
+    head.append(av, nm);
+    const tags = document.createElement('div'); tags.className = 'tags';
+    const t = [ACCENT_VI[v.accent] || v.accent, GENDER_VI[v.gender] || v.gender, AGE_VI[v.age] || v.age, USE_VI[v.use_case] || v.use_case].filter(Boolean);
+    if ((v.usage_character_count_7d || 0) > 300000) { const h = document.createElement('span'); h.className = 'hot'; h.textContent = '🔥 Hot'; tags.append(h); }
+    for (const x of t) { const sp = document.createElement('span'); sp.textContent = x; tags.append(sp); }
+    if (v.free_users_allowed === false) { const sp = document.createElement('span'); sp.textContent = 'Cần gói trả phí'; tags.append(sp); }
+    const desc = document.createElement('div'); desc.className = 'desc'; desc.textContent = v.description || '';
+    const st = document.createElement('div'); st.className = 'stats';
+    st.textContent = `${fmt(v.usage_character_count_7d)} ký tự/7 ngày · ${fmt(v.cloned_by_count)} lượt thêm`;
+    const acts = document.createElement('div'); acts.className = 'acts';
+    const play = document.createElement('button'); play.className = 'btn'; play.type = 'button'; play.textContent = '▶ Nghe thử';
+    play.disabled = !v.preview_url;
+    play.onclick = () => {
+      if (libPlayingBtn === play) { libAudio.pause(); return; }
+      if (libPlayingBtn) libPlayingBtn.textContent = '▶ Nghe thử';
+      libAudio.src = v.preview_url; libAudio.play().catch(() => {}); libPlayingBtn = play; play.textContent = '⏸ Dừng';
+    };
+    const use = document.createElement('button'); use.className = 'btn dark'; use.type = 'button'; use.textContent = 'Dùng giọng này';
+    use.onclick = () => useLibraryVoice(v, use, t.join(' · '));
+    acts.append(play, use);
+    c.append(head, tags, desc, st, acts);
+    return c;
+  }
+  async function useLibraryVoice(v, btn, sub){
+    if (!el.key.value.trim()) { setBox('libStatus', 'error', 'Cần API key để thêm giọng vào tài khoản. Dán key ở mục “API key” trước nhé.'); scrollTo(0, 0); return; }
+    btn.disabled = true; const old = btn.textContent; btn.textContent = 'Đang thêm…';
+    let id = v.voice_id;
+    try {
+      const d = await api(`/v1/voices/add/${encodeURIComponent(v.public_owner_id)}/${encodeURIComponent(v.voice_id)}`,
+        { method: 'POST', body: JSON.stringify({ new_name: v.name }) });
+      id = d.voice_id || id;
+    } catch (e) {
+      if (!/already|exist/i.test(e.message)) { setBox('libStatus', 'error', 'Không thêm được giọng: ' + e.message); scrollTo(0, 0); btn.disabled = false; btn.textContent = old; return; }
+    }
+    btn.disabled = false; btn.textContent = old;
+    addMyVoice({ id, name: v.name, sub: sub || 'Thư viện ElevenLabs' });
+    showView('tts'); scrollTo(0, 0);
+    setStatus('ok', `Đã thêm giọng “${v.name}” vào tài khoản và chọn làm giọng đọc. Nhập văn bản rồi bấm Tạo giọng nói.`);
+  }
+  $('libGo').onclick = () => loadLibrary(true);
+  $('libSearch').addEventListener('keydown', e => { if (e.key === 'Enter') loadLibrary(true); });
+  ['libAccent', 'libGender', 'libAge', 'libUse', 'libSort'].forEach(id => $(id).addEventListener('change', () => loadLibrary(true)));
+  $('libMore').onclick = () => loadLibrary(false);
+
+  /* ---------- Voice design ---------- */
+  const REGION = {
+    nam:   { en: 'an authentic Southern Vietnamese accent from Saigon (Ho Chi Minh City), relaxed and friendly', vi: 'Miền Nam',
+             text: 'Ê mấy bồ ơi! Hôm nay tui mới phát hiện ra một quán ốc siêu ngon ở quận Tư nè. Ốc gì cũng có hết trơn, mà giá thì rẻ hết sức luôn á. Ăn một lần là ghiền liền, hổng tin thì rủ nhau đi thử coi, bảo đảm không làm mấy bồ thất vọng đâu nha!' },
+    tay:   { en: 'a strong rustic Mekong Delta (Western Southern Vietnam) accent, warm and folksy', vi: 'Miền Tây',
+             text: 'Trời đất ơi, bà con cô bác ơi! Mùa này về miệt vườn chơi là đã lắm nghen. Trái cây trĩu cành, cá đồng kho tộ ăn với cơm nóng, ngon hết biết. Ghé nhà tui chơi nghen, có gì ăn nấy, đừng có ngại chi hết trơn á!' },
+    hue:   { en: 'a soft, melodic Central Vietnamese accent from Huế', vi: 'Huế',
+             text: 'Chào mệ, chào o! Chiều ni trời mát, mời cả nhà ra bờ sông Hương ngồi uống chén chè, ăn tô bún bò cho đã. Răng mà ngồi trong nhà hoài rứa? Ra ngoài một chút cho thoải mái, rồi về kể chuyện cho bọn nhỏ nghe hỉ.' },
+    quang: { en: 'a strong, distinctive Central Vietnamese accent from Quảng Nam and Đà Nẵng', vi: 'Quảng – Đà Nẵng',
+             text: 'Ủa, rứa là mấy đứa chưa ăn mì Quảng chỗ ni hả? Trời ơi, phải ăn thử một lần đi, nước nhưn đậm đà, bánh tráng giòn rụm, ăn kèm rau sống là hết sẩy. Tui nói thiệt chớ không có giỡn mô, ăn rồi là nhớ hoài luôn đó nghe.' },
+    nghe:  { en: 'a heavy North-Central Vietnamese accent from Nghệ An and Hà Tĩnh, with its characteristic low, heavy tones', vi: 'Nghệ Tĩnh',
+             text: 'Răng rứa hè? Tau nói mi nghe ni, chiều ni về quê ăn cháo lươn với tau, ngon chi mà ngon lạ. Mạ tau nấu cho cả nhà, đông vui lắm. Mi đừng có ngại chi hết, cứ về chơi, có chi ăn nấy, rứa là vui rồi.' },
+    bac:   { en: 'a standard Northern Vietnamese accent from Hà Nội', vi: 'Miền Bắc',
+             text: 'Chào cả nhà, hôm nay mình sẽ chia sẻ với mọi người một công thức nấu phở bò cực kỳ đơn giản mà vẫn chuẩn vị Hà Nội. Nước dùng trong, thơm mùi quế hồi, thịt bò mềm vừa tới. Mọi người cùng theo dõi đến cuối video nhé, đảm bảo ai cũng làm được.' },
+  };
+  const AGE_EN = { child: 'child', young: 'young adult', middle: 'middle-aged', old: 'elderly' };
+  const STYLE_EN = {
+    funny: 'playful, humorous and cheeky delivery, like a funny TikTok creator', cute: 'bubbly, cute and energetic',
+    sassy: 'sassy, teasing and full of attitude', pet: 'exaggerated cartoonish voice suited for dubbing a pet cat or dog in viral videos',
+    review: 'fast-paced, upbeat product-review style', sales: 'loud, enthusiastic livestream sales host',
+    story: 'warm, deep and calm storytelling narrator', news: 'clear, serious and professional news anchor',
+    whisper: 'soft, breathy whisper close to the microphone (ASMR)', raspy: 'slightly raspy, husky texture',
+  };
+  function chipVals(id){ return [...$(id).querySelectorAll('.chip.on')].map(b => b.dataset.v); }
+  document.querySelectorAll('#view-design .chips').forEach(group => group.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    if (group.dataset.multi) b.classList.toggle('on');
+    else { group.querySelectorAll('.chip').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
+    rebuildDesign(group.id === 'dRegion');
+  }));
+  function rebuildDesign(resetText){
+    const region = REGION[chipVals('dRegion')[0] || 'nam'];
+    const gender = (chipVals('dGender')[0] || 'male') === 'female' ? 'woman' : 'man';
+    const ageKey = chipVals('dAge')[0] || 'young';
+    const who = ageKey === 'child' ? `A Vietnamese ${gender === 'woman' ? 'girl' : 'boy'}` : `A ${AGE_EN[ageKey]} Vietnamese ${gender}`;
+    const styles = chipVals('dStyle').map(k => STYLE_EN[k]).join('; ');
+    const extra = $('dExtra').value.trim();
+    let d = `${who} speaking Vietnamese with ${region.en}.`;
+    if (styles) d += ` Style: ${styles}.`;
+    if (extra) d += ` Extra details (in Vietnamese): ${extra}.`;
+    d += ' Natural, clear, high-quality studio recording.';
+    $('dPrompt').value = d;
+    if (resetText || !$('dText').value.trim()) $('dText').value = region.text;
+    updateDText();
+  }
+  function updateDText(){
+    const n = $('dText').value.trim().length;
+    $('dTextCount').textContent = `${n} ký tự` + (n && n < 100 ? ' – cần ít nhất 100 ký tự' : n > 1000 ? ' – tối đa 1000 ký tự' : '');
+    $('dTextCount').style.color = (n && n < 100) || n > 1000 ? 'var(--err)' : '';
+  }
+  $('dText').addEventListener('input', updateDText);
+  $('dExtra').addEventListener('input', () => rebuildDesign(false));
+  $('dRebuild').onclick = e => { e.preventDefault(); rebuildDesign(false); };
+
+  let designUrls = [];
+  $('dGo').onclick = async () => {
+    if (!el.key.value.trim()) { setBox('dStatus', 'error', 'Cần API key để tạo giọng. Dán key ở mục “API key” trước nhé.'); return; }
+    const desc = $('dPrompt').value.trim(), text = $('dText').value.trim();
+    if (desc.length < 20) { setBox('dStatus', 'error', 'Mô tả giọng quá ngắn (tối thiểu khoảng 20 ký tự).'); return; }
+    if (text.length < 100 || text.length > 1000) { setBox('dStatus', 'error', 'Câu đọc thử cần dài 100–1000 ký tự.'); return; }
+    $('dGo').disabled = true; $('dPreviews').innerHTML = '';
+    designUrls.forEach(URL.revokeObjectURL); designUrls = [];
+    setBox('dStatus', 'info', 'Đang tạo 3 bản nghe thử… (thường mất 10–30 giây)', true);
+    try {
+      const d = await api('/v1/text-to-voice/design?output_format=mp3_44100_128', {
+        method: 'POST', body: JSON.stringify({ voice_description: desc, text, model_id: $('dModel').value, auto_generate_text: false }) });
+      const pv = d.previews || [];
+      if (!pv.length) throw new Error('ElevenLabs không trả về bản nghe thử nào. Thử đổi mô tả rồi tạo lại.');
+      pv.forEach((p, i) => {
+        const bytes = Uint8Array.from(atob(p.audio_base_64), ch => ch.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], { type: p.media_type || 'audio/mpeg' })); designUrls.push(url);
+        const row = document.createElement('div'); row.className = 'pv';
+        const b = document.createElement('b'); b.textContent = 'Bản ' + (i + 1);
+        const au = document.createElement('audio'); au.controls = true; au.src = url;
+        const save = document.createElement('button'); save.className = 'btn dark'; save.type = 'button'; save.textContent = 'Lưu giọng này';
+        save.onclick = () => saveDesigned(p.generated_voice_id, desc, save);
+        row.append(b, au, save); $('dPreviews').appendChild(row);
+      });
+      setBox('dStatus', 'ok', 'Xong! Nghe thử 3 bản bên dưới, ưng bản nào thì đặt tên rồi bấm “Lưu giọng này”. Chưa ưng thì sửa mô tả và tạo lại.');
+    } catch (e) {
+      setBox('dStatus', 'error', /409/.test(e.message) ? 'ElevenLabs đang tạo bản nghe thử khác, đợi vài giây rồi thử lại.' : e.message);
+    } finally { $('dGo').disabled = false; }
+  };
+  async function saveDesigned(gid, desc, btn){
+    const regionKey = chipVals('dRegion')[0] || 'nam';
+    const name = $('dName').value.trim() || `Giọng ${REGION[regionKey].vi} ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+    btn.disabled = true; btn.textContent = 'Đang lưu…';
+    try {
+      const d = await api('/v1/text-to-voice', { method: 'POST', body: JSON.stringify({
+        voice_name: name, voice_description: desc, generated_voice_id: gid, labels: { accent: REGION[regionKey].vi, source: 'giong-noi-studio' } }) });
+      addMyVoice({ id: d.voice_id, name, sub: `✦ Tự tạo · ${REGION[regionKey].vi}` });
+      showView('tts'); scrollTo(0, 0);
+      setStatus('ok', `Đã lưu giọng “${name}” vào tài khoản ElevenLabs và chọn làm giọng đọc. Nên dùng model Multilingual v2 hoặc v3 để đọc tiếng Việt.`);
+    } catch (e) { setBox('dStatus', 'error', 'Không lưu được giọng: ' + e.message); btn.disabled = false; btn.textContent = 'Lưu giọng này'; }
+  }
+
+  /* ---------- History ---------- */
+  function addHistory(item){
+    history.unshift(item);
+    while (history.length > HISTORY_MAX) URL.revokeObjectURL(history.pop().url);
+    renderHistory();
+  }
+  function renderHistory(){
+    el.history.innerHTML = '';
+    el.histEmpty.style.display = history.length ? 'none' : 'block';
+    for (const h of history) {
+      const li = document.createElement('li');
+      const info = document.createElement('div'); info.className = 'txt';
+      const t = document.createElement('div'); t.textContent = h.text.length > 120 ? h.text.slice(0, 120) + '…' : h.text;
+      const m = document.createElement('div'); m.className = 'meta';
+      m.textContent = `${h.time.toLocaleTimeString('vi-VN')} · ${VOICE_NAMES[h.voiceId] || h.voiceId} · ${h.model} · ${(h.size / 1024).toFixed(0)} KB`;
+      info.append(t, m);
+      const play = document.createElement('button');
+      play.className = 'icon'; play.textContent = '▶'; play.title = 'Nghe';
+      play.onclick = () => { showInPlayer(h); el.player.play().catch(() => {}); };
+      const dl = document.createElement('a'); dl.className = 'icon'; dl.href = h.url; dl.download = h.name; dl.textContent = '⬇'; dl.title = 'Tải MP3';
+      const av = document.createElement('div'); av.className = 'av';
+      li.append(av, info, play, dl);
+      el.history.appendChild(li);
+    }
+  }
+
+  loadSettings(); refreshUI(); renderHistory();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
