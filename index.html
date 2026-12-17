@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
+<script>if (location.protocol === 'file:') location.replace('https://giong-noi-studio.onrender.com/');</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Giọng Nói Studio</title>
@@ -134,6 +135,8 @@
   .chip{border:1px solid var(--line);border-radius:20px;padding:6px 12px;cursor:pointer;background:var(--bg);font-size:13px}
   .chip:hover{background:var(--hover)}
   .chip.on{background:var(--btn);color:#fff;border-color:var(--btn)}
+  .tagbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px;font-size:12px;color:var(--muted)}
+  .tagbar .chip{padding:3px 10px;font-size:12px}
   .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
   .dgrid .field > label,.dlabel{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px}
   .box{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px;line-height:1.55;resize:vertical;outline:0}
@@ -194,6 +197,7 @@
       <section class="editor">
         <h1>Chuyển văn bản thành giọng nói</h1>
         <div class="tabs"><span class="on">Tạo mới</span></div>
+        <div class="tagbar" id="tagBar"><span>Chèn thẻ biểu cảm (dùng với Eleven v3):</span><button type="button" class="chip" data-tag="sighs" title="[sighs]">thở dài</button><button type="button" class="chip" data-tag="laughs" title="[laughs]">cười</button><button type="button" class="chip" data-tag="whispers" title="[whispers]">thì thầm</button><button type="button" class="chip" data-tag="sarcastic" title="[sarcastic]">mỉa mai</button><button type="button" class="chip" data-tag="excited" title="[excited]">hào hứng</button><button type="button" class="chip" data-tag="surprised" title="[surprised]">ngạc nhiên</button><button type="button" class="chip" data-tag="curious" title="[curious]">tò mò</button><button type="button" class="chip" data-tag="sad" title="[sad]">buồn</button><button type="button" class="chip" data-tag="angry" title="[angry]">giận</button><button type="button" class="chip" data-tag="playfully" title="[playfully]">tinh nghịch</button><button type="button" class="chip" data-tag="cheerfully" title="[cheerfully]">vui vẻ</button><button type="button" class="chip" data-tag="proudly" title="[proudly]">tự hào</button><button type="button" class="chip" data-tag="resigned" title="[resigned]">cam chịu</button><button type="button" class="chip" data-tag="embarrassed laugh" title="[embarrassed laugh]">cười ngượng</button><button type="button" class="chip" data-tag="confused" title="[confused]">bối rối</button><button type="button" class="chip" data-tag="pause" title="[pause]">ngừng</button></div>
         <textarea id="text" placeholder="Bắt đầu nhập văn bản ở đây hoặc dán bất kỳ đoạn nào bạn muốn chuyển thành giọng nói…"></textarea>
         <div class="editbar">
           <div id="counter" class="counter"><span id="countText">0 ký tự</span><span id="chunkInfo"></span></div>
@@ -635,6 +639,12 @@
     } else el.chunkInfo.textContent = '';
   }
   el.text.addEventListener('input', updateCounter);
+  const TAG_RE = /\[[a-zA-Z][a-zA-Z \-']{0,30}\]/g;
+  $('tagBar').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const t = el.text, ins = `[${b.dataset.tag}] `, a = t.selectionStart, z = t.selectionEnd;
+    t.setRangeText(ins, a, z, 'end'); t.focus(); updateCounter();
+  });
 
   /* ---------- Status ---------- */
   function setStatus(kind, msg, spin){
@@ -752,11 +762,23 @@
     if (el.voice.value === 'custom' && !/^((elevenlabs|minimax|capcut):)?[A-Za-z0-9_\-]{3,80}$/.test(voiceId)) {
       setStatus('error', 'voice_id không hợp lệ. Hãy nhập đúng voice_id.'); el.customVoice.focus(); return;
     }
+    let notice = '', input = text;
+    if (TAG_RE.test(text)) {
+      TAG_RE.lastIndex = 0;
+      if (provider() === 'elevenlabs' && el.model.value !== 'eleven_v3' && el.model.value !== 'eleven_v4') {
+        el.model.value = 'eleven_v3'; refreshUI(); saveSettings();
+        notice = ' Văn bản có thẻ biểu cảm nên app đã tự chuyển model sang Eleven v3 (chỉ v3 hiểu các thẻ như [sighs], [laughs]).';
+      } else if (provider() !== 'elevenlabs') {
+        input = text.replace(TAG_RE, '').replace(/[ \t]{2,}/g, ' ').trim();
+        notice = ' Giọng này không hiểu thẻ biểu cảm nên app đã bỏ các thẻ [..] để không bị đọc thành chữ. Muốn có biểu cảm, hãy chọn giọng ElevenLabs (ví dụ Adam) với model Eleven v3.';
+      }
+    }
+    TAG_RE.lastIndex = 0;
     const model = el.model.value;
     let stability = +el.stability.value;
     if (model === 'eleven_v3' || model === 'eleven_v4') stability = stability < 0.25 ? 0 : stability < 0.75 ? 0.5 : 1;
     const settings = { stability, similarity_boost: +el.similarity.value, style: +el.style.value, speed: +el.speed.value, use_speaker_boost: el.boost.checked };
-    const chunks = splitText(text, lim().chunk);
+    const chunks = splitText(input, lim().chunk);
     const once = source === 'genmax' ? genmaxOnce : elevenOnce;
 
     controller = new AbortController();
@@ -765,7 +787,7 @@
     const blobs = [];
     try {
       for (let i = 0; i < chunks.length; i++) {
-        setStatus('info', chunks.length > 1 ? `Đang tạo phần ${i + 1}/${chunks.length}…` : 'Đang tạo giọng nói…', true);
+        setStatus('info', (chunks.length > 1 ? `Đang tạo phần ${i + 1}/${chunks.length}…` : 'Đang tạo giọng nói…') + notice, true);
         blobs.push(await once(chunks[i], { key, voiceId, model, settings, onProgress: pr => setProgress((i + pr / 100) / chunks.length) }, controller.signal));
         setProgress((i + 1) / chunks.length);
       }
@@ -774,11 +796,11 @@
       const name = 'giong-noi-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.mp3';
       showInPlayer({ url, name, text, voiceId, model });
       el.player.play().catch(() => {});
-      setStatus('ok', `Xong! ${text.length.toLocaleString('vi-VN')} ký tự` + (chunks.length > 1 ? `, ghép từ ${chunks.length} phần` : '') + `, ${(blob.size / 1024).toFixed(0)} KB.`);
+      setStatus('ok', `Xong! ${text.length.toLocaleString('vi-VN')} ký tự` + (chunks.length > 1 ? `, ghép từ ${chunks.length} phần` : '') + `, ${(blob.size / 1024).toFixed(0)} KB.` + notice);
       addHistory({ url, name, text, model, voiceId, size: blob.size, time: new Date() });
     } catch (e) {
       if (e.name === 'AbortError') setStatus('info', 'Đã hủy.' + (blobs.length ? ` (${blobs.length} phần đã tạo vẫn bị tính credit)` : ''));
-      else setStatus('error', e.message + (blobs.length ? `\n(Đã tạo được ${blobs.length}/${chunks.length} phần trước khi lỗi.)` : ''));
+      else setStatus('error', e.message + notice + (blobs.length ? `\n(Đã tạo được ${blobs.length}/${chunks.length} phần trước khi lỗi.)` : ''));
     } finally {
       el.gen.disabled = false; el.cancel.style.display = 'none'; setProgress(null); controller = null;
       refreshCredit();
