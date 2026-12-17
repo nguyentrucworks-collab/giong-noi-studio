@@ -514,7 +514,8 @@
     $('source').value = source;
     $('keyTitle').textContent = 'API key ' + S.name;
     el.key.placeholder = S.placeholder;
-    el.key.value = localStorage.getItem(S.keyStore) || '';
+    el.key.value = cleanKey(localStorage.getItem(S.keyStore));
+    if (el.key.value) localStorage.setItem(S.keyStore, el.key.value);
     $('keyHow').textContent = S.keyHow;
     $('keyNote').textContent = `Key chỉ lưu trong trình duyệt này và chỉ gửi tới ${S.base.replace('https://', '')}.`;
     $('getKeyLink').href = S.keyUrl;
@@ -522,15 +523,21 @@
     $('sideFootText').textContent = ` Mỗi lần tạo trừ credit trong tài khoản ${S.name} của bạn.`;
     showKeyState(); refreshCredit();
   }
+  function cleanKey(v){
+    return String(v || '').replace(/[\s\u200b-\u200d\u2060\ufeff]+/g, '').replace(/^bearer/i, '').replace(/^["'`“”‘’]+|["'`“”‘’]+$/g, '');
+  }
+  const badKey = v => /[^\x21-\x7e]/.test(v);
   let creditTimer = null;
   async function refreshCredit(){
     const box = $('credit'); box.textContent = '';
     if (source !== 'genmax' || !el.key.value.trim()) return;
+    if (badKey(el.key.value)) { box.style.color = 'var(--err)'; box.textContent = 'Key có ký tự lạ (chữ có dấu hoặc ký tự đặc biệt). Hãy bấm Xóa key rồi copy lại key từ genmax.io.'; return; }
     try { const d = await api('/v1/auth/me'); box.style.color = 'var(--ok)'; box.textContent = `Còn ${Number(d.credit_balance || 0).toLocaleString('vi-VN')} credit GenMax`; }
     catch (e) { box.style.color = 'var(--err)'; box.textContent = e.message.split('\n')[0]; }
   }
   el.key.addEventListener('input', () => {
-    const v = el.key.value.trim(), k = SRC().keyStore;
+    const v = cleanKey(el.key.value), k = SRC().keyStore;
+    if (v !== el.key.value) el.key.value = v;
     if (v) localStorage.setItem(k, v); else localStorage.removeItem(k);
     showKeyState(); clearTimeout(creditTimer); creditTimer = setTimeout(refreshCredit, 700);
   });
@@ -689,7 +696,8 @@
     console.error('[GiongNoi] network error', step || '', e);
     return new Error(navigator.onLine === false ? 'Mất kết nối mạng. Hãy kiểm tra Internet rồi thử lại.'
       : `Không gọi được ${SRC().name}${step ? ' ' + step : ''} (lỗi mạng hoặc bị chặn). Kiểm tra Internet, tắt tiện ích chặn quảng cáo hoặc VPN rồi thử lại.`
-        + (location.protocol === 'file:' ? '\nApp đang mở từ file trên máy nên bị chặn. Hãy mở bản trên mạng: https://giong-noi-studio.onrender.com' : ''));
+        + (location.protocol === 'file:' ? '\nApp đang mở từ file trên máy nên bị chặn. Hãy mở bản trên mạng: https://giong-noi-studio.onrender.com' : '')
+        + (e && e.message ? '\nChi tiết kỹ thuật: ' + e.message : ''));
   }
   const sleep = (ms, signal) => new Promise((ok, no) => {
     const t = setTimeout(ok, ms);
@@ -725,7 +733,16 @@
         method: 'POST', signal, headers: { 'xi-api-key': opts.key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, provider: prov, model_id: opts.model, language_code: prov === 'minimax' ? 'Vietnamese' : 'vi', voice_settings: vs }),
       });
-    } catch (e) { throw netError(e, 'ở bước 1/3: gửi yêu cầu tạo giọng'); }
+    } catch (e) {
+      const err = netError(e, 'ở bước 1/3: gửi yêu cầu tạo giọng');
+      if (e.name === 'AbortError') throw e;
+      try {
+        const m = await fetch('https://api.genmax.io/v1/auth/me', { headers: { 'xi-api-key': opts.key } });
+        if (m.ok) { const d = await m.json(); err.message += `\nChẩn đoán: key vẫn đọc được tài khoản (còn ${Number(d.credit_balance || 0).toLocaleString('vi-VN')} credit), chỉ riêng yêu cầu tạo giọng bị chặn. Hãy thử giọng/model khác, hoặc thử lại sau ít phút.`; }
+        else err.message += '\nChẩn đoán: ' + (await explainError(m));
+      } catch (e2) { err.message += '\nChẩn đoán: kiểm tra tài khoản cũng không gọi được GenMax' + (e2.message ? ' (' + e2.message + ')' : '') + ' → nhiều khả năng do mạng, VPN, tiện ích chặn quảng cáo, hoặc key có ký tự lạ.'; }
+      throw err;
+    }
     if (!res.ok) throw new Error(await explainError(res));
     const { id } = await res.json();
     if (!id) throw new Error('GenMax không trả về mã tác vụ. Hãy thử lại.');
@@ -771,6 +788,7 @@
     const text = el.text.value.trim();
     if (!key) { setStatus('error', `Chưa có API key ${SRC().name}. Hãy dán key vào ô API key ở khung bên phải (trên điện thoại: phía dưới). ${SRC().keyHow}`); el.key.focus(); return; }
     if (!text) { setStatus('error', 'Chưa có văn bản. Hãy nhập nội dung cần đọc.'); el.text.focus(); return; }
+    if (badKey(key)) { setStatus('error', `API key ${SRC().name} có ký tự lạ (chữ có dấu hoặc ký tự đặc biệt) nên trình duyệt không gửi được. Hãy bấm Xóa key rồi copy lại đúng key (chỉ gồm chữ không dấu, số và ký tự như - _).`); el.key.focus(); return; }
     const voiceId = currentVoiceId();
     if (el.voice.value === 'custom' && !/^((elevenlabs|minimax|capcut):)?[A-Za-z0-9_\-]{3,80}$/.test(voiceId)) {
       setStatus('error', 'voice_id không hợp lệ. Hãy nhập đúng voice_id.'); el.customVoice.focus(); return;
