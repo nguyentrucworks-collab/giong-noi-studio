@@ -231,6 +231,8 @@
             <button id="clearKey" class="btn" type="button">Xóa key</button>
           </div>
           <div class="hint" id="credit" style="color:var(--ok);font-weight:500"></div>
+          <button id="gmCheck" class="btn" type="button" style="margin-top:8px;width:100%">🔎 Kiểm tra kết nối GenMax</button>
+          <pre id="gmCheckOut" class="hint" style="display:none;white-space:pre-wrap;font-size:12px;background:var(--hover);padding:8px;border-radius:8px;margin-top:6px"></pre>
           <div class="hint" id="keyHow"></div>
           <div class="hint" id="keyNote"></div>
         </div>
@@ -420,6 +422,7 @@
   for (const k in PRESETS) for (const [id, , n, sub] of PRESETS[k]) { VOICE_NAMES[id] = n; VOICE_SUBS[id] = sub; }
   // Trên Render: gọi GenMax qua /gm (Render chuyển tiếp tới api.genmax.io) để trình duyệt không bị chặn CORS
   const GM = /\.onrender\.com$/.test(location.hostname) ? location.origin + '/gm' : 'https://api.genmax.io';
+  const gmExtra = () => localStorage.getItem('gm_tenant') === '1' ? { 'X-Tenant-Domain': 'genmax.io' } : {};
   const viaGM = u => String(u).replace(/^https?:\/\/api\.genmax\.io/, GM);
   const SOURCES = {
     genmax: { name: 'GenMax', base: GM, host: 'api.genmax.io', keyStore: 'genmax_api_key', keyUrl: 'https://genmax.io/docs',
@@ -473,7 +476,9 @@
     capcut: [['capcut', 'CapCut']],
   };
   function buildModelOptions(){
-    const cur = el.model.value, list = MODELS[provider()] || MODELS.elevenlabs;
+    let list = MODELS[provider()] || MODELS.elevenlabs;
+    if (source === 'genmax') list = list.filter(([id]) => id !== 'eleven_v4');
+    const cur = el.model.value;
     el.model.innerHTML = '';
     for (const [id, label] of list) el.model.append(new Option(label, id));
     el.model.value = cur; if (!el.model.value) el.model.value = list[0][0];
@@ -522,6 +527,7 @@
     $('keyHow').textContent = S.keyHow;
     $('keyNote').textContent = `Key chỉ lưu trong trình duyệt này và chỉ gửi tới ${S.host}${S.base.startsWith(location.origin) ? ' (qua máy chủ Render của app)' : ''}.`;
     $('getKeyLink').href = S.keyUrl;
+    $('gmCheck').style.display = source === 'genmax' ? '' : 'none'; $('gmCheckOut').style.display = 'none';
     $('sideFootTitle').textContent = `Dùng API ${S.name} của bạn`;
     $('sideFootText').textContent = ` Mỗi lần tạo trừ credit trong tài khoản ${S.name} của bạn.`;
     showKeyState(); refreshCredit();
@@ -544,6 +550,42 @@
     if (v) localStorage.setItem(k, v); else localStorage.removeItem(k);
     showKeyState(); clearTimeout(creditTimer); creditTimer = setTimeout(refreshCredit, 700);
   });
+  $('gmCheck').onclick = async () => {
+    const out = $('gmCheckOut'), key = el.key.value.trim(), btn = $('gmCheck');
+    out.style.display = 'block';
+    if (!key) { out.textContent = 'Chưa có key. Dán API key GenMax vào ô trên trước.'; return; }
+    btn.disabled = true; out.textContent = 'Đang kiểm tra… (chỉ đọc, không tạo giọng, không tốn credit)';
+    const tries = [
+      ['A', 'Qua máy chủ app', GM, {}],
+      ['B', 'Qua máy chủ app + tên miền genmax.io', GM, { 'X-Tenant-Domain': 'genmax.io' }],
+      ['C', 'Gọi thẳng api.genmax.io', 'https://api.genmax.io', {}],
+      ['D', 'Gọi thẳng + tên miền genmax.io', 'https://api.genmax.io', { 'X-Tenant-Domain': 'genmax.io' }],
+    ];
+    const lines = [], ok = {};
+    for (const [id, label, base, extra] of tries) {
+      let line = `${id}. ${label}: `;
+      try {
+        const r = await fetch(base + '/v1/auth/me', { headers: { ...extra, 'xi-api-key': key } });
+        const t = (await r.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        if (r.ok) { ok[id] = true; let c = ''; try { c = Number(JSON.parse(t).credit_balance).toLocaleString('vi-VN'); } catch {} line += `✓ OK${c ? ' – còn ' + c + ' credit' : ''}`; }
+        else line += `✗ lỗi ${r.status}${t ? ' – ' + t.slice(0, 120) : ''}`;
+      } catch (e) { line += '✗ bị chặn (' + (e.message || e) + ')'; }
+      lines.push(line); out.textContent = lines.join('\n');
+    }
+    try {
+      const r = await fetch(GM + '/v1/models?provider=elevenlabs', { headers: { ...gmExtra(), 'xi-api-key': key } });
+      const t = await r.text();
+      let ids = ''; try { const j = JSON.parse(t); ids = (j.models || j || []).map(m => m.model_id || m.id).filter(Boolean).join(', '); } catch {}
+      lines.push(`Model ElevenLabs GenMax có: ${r.ok ? (ids || t.slice(0, 120)) : 'lỗi ' + r.status}`);
+    } catch (e) { lines.push('Không đọc được danh sách model (' + e.message + ')'); }
+    let verdict;
+    if (ok.A) { localStorage.removeItem('gm_tenant'); verdict = '→ Kết nối ổn. App dùng cách A.'; }
+    else if (ok.B) { localStorage.setItem('gm_tenant', '1'); verdict = '→ App đã tự chuyển sang cách B. Bấm Tạo giọng nói thử lại.'; }
+    else if (ok.C || ok.D) verdict = '→ Gọi thẳng được nhưng qua máy chủ app thì không. Hãy chụp màn hình gửi lại để sửa tiếp.';
+    else verdict = '→ Không cách nào được. Nếu toàn lỗi 401: key sai, hãy copy lại key ở genmax.io/docs. Nếu lỗi 5xx: máy chủ GenMax đang trục trặc với tài khoản này, thử lại sau hoặc báo GenMax.';
+    lines.push(verdict); out.textContent = lines.join('\n');
+    btn.disabled = false; refreshCredit();
+  };
   $('toggleKey').onclick = () => { el.key.type = el.key.type === 'password' ? 'text' : 'password'; };
   $('clearKey').onclick = () => {
     localStorage.removeItem(SRC().keyStore); el.key.value = ''; showKeyState(); refreshCredit();
@@ -691,7 +733,7 @@
     if (res.status === 422 || res.status === 400)
       return `Yêu cầu không hợp lệ (${res.status}).` + more;
     if (res.status >= 500)
-      return `Máy chủ ${svc} đang lỗi (${res.status}). Hãy thử lại sau.`;
+      return `Máy chủ ${svc} đang lỗi (${res.status}). Hãy thử lại sau, hoặc bấm “Kiểm tra kết nối GenMax” ở mục API key.` + (raw ? '\nChi tiết: ' + raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '');
     return `Lỗi ${res.status}.` + more;
   }
   function netError(e, step){
@@ -733,14 +775,14 @@
     let res;
     try {
       res = await fetch(`${GM}/v1/text-to-speech/${encodeURIComponent(vid)}`, {
-        method: 'POST', signal, headers: { 'xi-api-key': opts.key, 'Content-Type': 'application/json' },
+        method: 'POST', signal, headers: { ...gmExtra(), 'xi-api-key': opts.key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, provider: prov, model_id: opts.model, language_code: prov === 'minimax' ? 'Vietnamese' : 'vi', voice_settings: vs }),
       });
     } catch (e) {
       const err = netError(e, 'ở bước 1/3: gửi yêu cầu tạo giọng');
       if (e.name === 'AbortError') throw e;
       try {
-        const m = await fetch(GM + '/v1/auth/me', { headers: { 'xi-api-key': opts.key } });
+        const m = await fetch(GM + '/v1/auth/me', { headers: { ...gmExtra(), 'xi-api-key': opts.key } });
         if (m.ok) { const d = await m.json(); err.message += `\nChẩn đoán: key vẫn đọc được tài khoản (còn ${Number(d.credit_balance || 0).toLocaleString('vi-VN')} credit), chỉ riêng yêu cầu tạo giọng bị chặn. Hãy thử giọng/model khác, hoặc thử lại sau ít phút.`; }
         else err.message += '\nChẩn đoán: ' + (await explainError(m));
       } catch (e2) { err.message += '\nChẩn đoán: kiểm tra tài khoản cũng không gọi được GenMax' + (e2.message ? ' (' + e2.message + ')' : '') + ' → nhiều khả năng do mạng, VPN, tiện ích chặn quảng cáo, hoặc key có ký tự lạ.'; }
@@ -754,7 +796,7 @@
     for (;;) {
       await sleep(1500, signal);
       let r;
-      try { r = await fetch(`${GM}/v1/history/${encodeURIComponent(id)}`, { headers: { 'xi-api-key': opts.key }, signal }); }
+      try { r = await fetch(`${GM}/v1/history/${encodeURIComponent(id)}`, { headers: { ...gmExtra(), 'xi-api-key': opts.key }, signal }); }
       catch (e) {
         if (e.name !== 'AbortError' && ++netFails <= 4) { await sleep(1500 * netFails, signal); continue; }
         throw netError(e, 'ở bước 2/3: chờ GenMax xử lý (tác vụ ' + id + ')');
@@ -772,7 +814,7 @@
         let a = null;
         try {
           a = await fetch(url, { signal });
-          if (a.status === 401 || a.status === 403) a = await fetch(url, { headers: { 'xi-api-key': opts.key }, signal });
+          if (a.status === 401 || a.status === 403) a = await fetch(url, { headers: { ...gmExtra(), 'xi-api-key': opts.key }, signal });
         } catch (e) {
           if (e.name === 'AbortError') throw e;
           console.warn('[GiongNoi] audio fetch blocked, using direct link', url, e);
@@ -893,6 +935,7 @@
     const key = el.key.value.trim();
     const headers = { ...(opts.headers || {}) };
     if (key) headers['xi-api-key'] = key;
+    if (source === 'genmax') Object.assign(headers, gmExtra());
     if (opts.body) headers['Content-Type'] = 'application/json';
     let res;
     try { res = await fetch(SRC().base + path, { ...opts, headers }); }
@@ -1006,7 +1049,7 @@
         if (!v.blobUrl) {
           play.textContent = 'Đang tải…';
           try {
-            const r = await fetch(viaGM(v.preview), { headers: { 'xi-api-key': el.key.value.trim() } });
+            const r = await fetch(viaGM(v.preview), { headers: { ...gmExtra(), 'xi-api-key': el.key.value.trim() } });
             if (!r.ok) throw new Error(await explainError(r));
             v.blobUrl = URL.createObjectURL(await r.blob());
           } catch (e) { play.textContent = '▶ Nghe thử'; setBox('libStatus', 'error', 'Không nghe thử được: ' + (e.message || e)); return; }
