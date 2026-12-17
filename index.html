@@ -418,11 +418,14 @@
                  [ADAM_PREMADE, 'Adam – giọng có sẵn (premade)', 'Adam (premade)', US]],
   };
   for (const k in PRESETS) for (const [id, , n, sub] of PRESETS[k]) { VOICE_NAMES[id] = n; VOICE_SUBS[id] = sub; }
+  // Trên Render: gọi GenMax qua /gm (Render chuyển tiếp tới api.genmax.io) để trình duyệt không bị chặn CORS
+  const GM = /\.onrender\.com$/.test(location.hostname) ? location.origin + '/gm' : 'https://api.genmax.io';
+  const viaGM = u => String(u).replace(/^https?:\/\/api\.genmax\.io/, GM);
   const SOURCES = {
-    genmax: { name: 'GenMax', base: 'https://api.genmax.io', keyStore: 'genmax_api_key', keyUrl: 'https://genmax.io/docs',
+    genmax: { name: 'GenMax', base: GM, host: 'api.genmax.io', keyStore: 'genmax_api_key', keyUrl: 'https://genmax.io/docs',
       placeholder: 'Dán API key GenMax',
       keyHow: 'Lấy key: đăng nhập genmax.io rồi mở trang API Docs (genmax.io/docs), key hiện ngay đầu trang.' },
-    elevenlabs: { name: 'ElevenLabs', base: 'https://api.elevenlabs.io', keyStore: 'elevenlabs_api_key', keyUrl: 'https://elevenlabs.io/app/settings/api-keys',
+    elevenlabs: { name: 'ElevenLabs', base: 'https://api.elevenlabs.io', host: 'api.elevenlabs.io', keyStore: 'elevenlabs_api_key', keyUrl: 'https://elevenlabs.io/app/settings/api-keys',
       placeholder: 'Dán API key ElevenLabs (sk_...)',
       keyHow: 'Lấy key: elevenlabs.io → Settings → API Keys (bật quyền Text to Speech và Voices).' },
   };
@@ -517,7 +520,7 @@
     el.key.value = cleanKey(localStorage.getItem(S.keyStore));
     if (el.key.value) localStorage.setItem(S.keyStore, el.key.value);
     $('keyHow').textContent = S.keyHow;
-    $('keyNote').textContent = `Key chỉ lưu trong trình duyệt này và chỉ gửi tới ${S.base.replace('https://', '')}.`;
+    $('keyNote').textContent = `Key chỉ lưu trong trình duyệt này và chỉ gửi tới ${S.host}${S.base.startsWith(location.origin) ? ' (qua máy chủ Render của app)' : ''}.`;
     $('getKeyLink').href = S.keyUrl;
     $('sideFootTitle').textContent = `Dùng API ${S.name} của bạn`;
     $('sideFootText').textContent = ` Mỗi lần tạo trừ credit trong tài khoản ${S.name} của bạn.`;
@@ -729,7 +732,7 @@
     } else { vs.pitch = 0; if (prov === 'minimax') vs.vol = 1; }
     let res;
     try {
-      res = await fetch(`https://api.genmax.io/v1/text-to-speech/${encodeURIComponent(vid)}`, {
+      res = await fetch(`${GM}/v1/text-to-speech/${encodeURIComponent(vid)}`, {
         method: 'POST', signal, headers: { 'xi-api-key': opts.key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, provider: prov, model_id: opts.model, language_code: prov === 'minimax' ? 'Vietnamese' : 'vi', voice_settings: vs }),
       });
@@ -737,7 +740,7 @@
       const err = netError(e, 'ở bước 1/3: gửi yêu cầu tạo giọng');
       if (e.name === 'AbortError') throw e;
       try {
-        const m = await fetch('https://api.genmax.io/v1/auth/me', { headers: { 'xi-api-key': opts.key } });
+        const m = await fetch(GM + '/v1/auth/me', { headers: { 'xi-api-key': opts.key } });
         if (m.ok) { const d = await m.json(); err.message += `\nChẩn đoán: key vẫn đọc được tài khoản (còn ${Number(d.credit_balance || 0).toLocaleString('vi-VN')} credit), chỉ riêng yêu cầu tạo giọng bị chặn. Hãy thử giọng/model khác, hoặc thử lại sau ít phút.`; }
         else err.message += '\nChẩn đoán: ' + (await explainError(m));
       } catch (e2) { err.message += '\nChẩn đoán: kiểm tra tài khoản cũng không gọi được GenMax' + (e2.message ? ' (' + e2.message + ')' : '') + ' → nhiều khả năng do mạng, VPN, tiện ích chặn quảng cáo, hoặc key có ký tự lạ.'; }
@@ -751,7 +754,7 @@
     for (;;) {
       await sleep(1500, signal);
       let r;
-      try { r = await fetch(`https://api.genmax.io/v1/history/${encodeURIComponent(id)}`, { headers: { 'xi-api-key': opts.key }, signal }); }
+      try { r = await fetch(`${GM}/v1/history/${encodeURIComponent(id)}`, { headers: { 'xi-api-key': opts.key }, signal }); }
       catch (e) {
         if (e.name !== 'AbortError' && ++netFails <= 4) { await sleep(1500 * netFails, signal); continue; }
         throw netError(e, 'ở bước 2/3: chờ GenMax xử lý (tác vụ ' + id + ')');
@@ -765,7 +768,7 @@
         if (!raw) throw new Error('GenMax báo xong nhưng không có file âm thanh.');
         const u = new URL(raw, 'https://api.genmax.io');
         if (u.protocol === 'http:') u.protocol = 'https:';
-        const url = u.href;
+        const url = viaGM(u.href);
         let a = null;
         try {
           a = await fetch(url, { signal });
@@ -1003,7 +1006,7 @@
         if (!v.blobUrl) {
           play.textContent = 'Đang tải…';
           try {
-            const r = await fetch(v.preview, { headers: { 'xi-api-key': el.key.value.trim() } });
+            const r = await fetch(viaGM(v.preview), { headers: { 'xi-api-key': el.key.value.trim() } });
             if (!r.ok) throw new Error(await explainError(r));
             v.blobUrl = URL.createObjectURL(await r.blob());
           } catch (e) { play.textContent = '▶ Nghe thử'; setBox('libStatus', 'error', 'Không nghe thử được: ' + (e.message || e)); return; }
