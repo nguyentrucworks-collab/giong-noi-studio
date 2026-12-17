@@ -1,5 +1,5 @@
 // Giữ giao diện app để mở được cả khi mạng chập chờn. Không bao giờ lưu cache các lệnh gọi API ElevenLabs.
-const CACHE = 'giong-noi-v4';
+const CACHE = 'giong-noi-v5';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
